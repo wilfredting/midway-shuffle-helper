@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Shuffle Memory")]
 [assembly: AssemblyProduct("Shuffle Memory")]
-[assembly: AssemblyDescription("A visual tracker for Mystery Shuffle")]
+[assembly: AssemblyDescription("Mystery Shuffle tracker for Dota 2 — Midway of Madness")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyInformationalVersion("1.0.0-beta.1")]
 [assembly: AssemblyFileVersion("1.0.0.0")]

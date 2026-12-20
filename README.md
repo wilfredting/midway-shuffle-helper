@@ -1,6 +1,6 @@
-# Shuffle Memory
+# Shuffle Memory for Dota 2 · Midway of Madness
 
-A standalone Windows overlay for **Mystery Shuffle** in Dota 2’s Midway of Madness. It remembers prizes while they’re visible, follows the moving lids and keeps a colored square over each tracked box. You choose which boxes to open.
+Shuffle Memory is a standalone Windows overlay for the **Mystery Shuffle** sideshow in **Midway of Madness**. It remembers prizes while they’re visible, follows the moving lids and keeps a colored square over each tracked box. You choose which boxes to open.
 
 **[Download the Windows beta](https://github.com/wilfredting/shuffle-memory/releases)** · [Report an issue](https://github.com/wilfredting/shuffle-memory/issues)
 

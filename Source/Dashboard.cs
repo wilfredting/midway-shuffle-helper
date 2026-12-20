@@ -24,7 +24,7 @@ internal sealed class Dashboard : Form {
     protected override bool ShowWithoutActivation { get { return preview; } }
     internal Dashboard(bool preview = false) {
         this.preview = preview;
-        Text = "Shuffle Memory";
+        Text = "Shuffle Memory  ·  Midway of Madness";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(14, 21, 34);
         ForeColor = Paper;
@@ -116,7 +116,7 @@ internal sealed class Dashboard : Form {
         var state = g.Save();
         g.TranslateTransform(25, 25); Logo(g, 44); g.Restore(state);
         TextAt(g, "Shuffle Memory", Paper, 80, 16, 340, 26, true);
-        TextAt(g, "Mystery Shuffle  /  Dota 2", Soft, 81, 51, 320, 14);
+        TextAt(g, "Dota 2  /  Midway of Madness", Soft, 81, 51, 320, 14);
         TextAt(g, "1.0  BETA", Soft, 401, 33, 76, 12, true);
         using (var b = new SolidBrush(Color.FromArgb(21, 32, 49))) g.FillRectangle(b, 24, 91, 446, 78);
         var accent = tracker.Paused || heading.Contains("unavailable") || heading.StartsWith("Unsupported")
