@@ -243,6 +243,8 @@ internal static class Checks {
             window.Icon=icon;
             window.Opacity=0; window.ShowInTaskbar=false;
             window.Show(); Application.DoEvents();
+            Assert(window.Controls.OfType<Button>().Any(b => b.Text == "Check for updates" && b.Enabled) &&
+                !window.Controls.OfType<CheckBox>().Single().Checked, "Manual update control and offline preview");
             window.Toggle();
             Assert(window.Controls[0].Text=="Resume tracking","Pause");
             window.Toggle();
@@ -301,6 +303,7 @@ internal static class Checks {
 
     [STAThread] static int Main(string[] args) {
         try {
+            UpdateChecks.Run();
             Motion();
             Assert(!BoardLayout.Supports(Size.Empty),"Reject empty client");
             foreach (var size in new[]{new Size(1680,1050),new Size(1280,720),new Size(2560,1440)})

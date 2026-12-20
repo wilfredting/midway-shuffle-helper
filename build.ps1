@@ -12,8 +12,12 @@ $checks = Join-Path $build 'Checks.exe'
 $icon = Join-Path $build 'app.ico'
 $exe = Join-Path $build 'ShuffleMemory.exe'
 $options = @('/nologo','/codepage:65001','/platform:x64','/unsafe','/optimize+','/warnaserror+',
-             '/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
-& $compiler $options /target:exe /main:ShuffleMemory.Checks "/out:$checks" $source (Join-Path $PSScriptRoot 'Tests\Checks.cs')
+             '/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
+             '/r:System.Net.Http.dll','/r:System.IO.Compression.dll','/r:System.Runtime.Serialization.dll')
+$tests = (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Tests') -File -Filter '*.cs').FullName
+& $compiler $options /target:exe "/out:$build\Previous.exe" (Join-Path $PSScriptRoot 'Tests\Fixtures\Previous.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Update fixture compilation failed.' }
+& $compiler $options /target:exe /main:ShuffleMemory.Checks "/out:$checks" $source $tests
 if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
 $testArgs = @()
 if ($WindowTest) { $testArgs += '--windows' }
