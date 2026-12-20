@@ -13,10 +13,11 @@ internal sealed class Shuffle {
  readonly int[] lid=new int[(W+1)*(H+1)];
  readonly int[] color=new int[W*H];
  internal enum Prize { None, Bag, Book, Heart }
- internal struct Scores { public int Gold,Book,Heart; }
+ internal struct Scores { public int Gold,Book,Heart; public bool BookDetails; }
  internal class Spot {public int X,Y;public double Fit;}
  static readonly int[] BagMinimum={17,21,26,31},BookMinimum={30,30,24,30};
  readonly int[,] votes=new int[24,4];
+ readonly int[] bookStreak=new int[24];
  readonly Prize[] prize=new Prize[24];
  readonly bool[] uncertain=new bool[24];
  readonly SwapWave wave=new SwapWave();
@@ -79,10 +80,10 @@ internal sealed class Shuffle {
    var result=new Scores[24];
    for(int i=0;i<24;i++){
      int row=i/6,cx=IndexX(i,PrizeSpacing),cy=PrizeY[row];
+     result[i].Book=BookReader.Score(color,W,cx,cy,out result[i].BookDetails);
      for(int y=cy-10;y<=cy+8;y++)for(int x=cx-12;x<=cx+12;x++){
        int c=color[y*W+x],r=(c>>16)&255,g=(c>>8)&255,b=c&255;
        if(r>158&&g<90&&r>g*2&&b<160)result[i].Heart++;
-       if(b>72&&b>r+39&&b>g+21)result[i].Book++;
        // Ignore the border of a legacy gold marker in a saved screenshot.
        if(r>206&&g>148&&b<151&&r-b>91&&
           !(r>=245&&Math.Abs(g-206)<8&&Math.Abs(b-107)<8&&(Math.Abs(x-cx)>=9||Math.Abs(y-cy)>=9)))result[i].Gold++;
@@ -107,12 +108,17 @@ internal sealed class Shuffle {
    for(int i=0;i<24;i++){
      var s=scores[i];
      if(s.Gold>=BagMinimum[i/6])votes[i,1]++;
-     if(s.Book>=BookMinimum[i/6]&&10*s.Book>7*s.Gold)votes[i,2]++;
+     bool book=s.Book>=BookMinimum[i/6]&&10*s.Book>7*s.Gold;
+     if(book)votes[i,2]++;
+     // A player can block the cell for most of the reveal. Two consecutive
+     // views of the detailed binding remain valid through later occlusion.
+     if(bookStreak[i]<2)bookStreak[i]=book&&s.BookDetails?bookStreak[i]+1:0;
      if(s.Heart>=28&&s.Heart>s.Gold)votes[i,3]++;
      int best=1;
      for(int k=2;k<=3;k++)if(votes[i,k]>0&&votes[i,k]>=votes[i,best])best=k;
      // Avoid promoting a transient hero or a small bag glint to a prize.
      int threshold=Math.Max(2,Math.Max(Math.Min(3, (reveals+1)/2),(reveals+4)/5));
+     if(best==(int)Prize.Book&&bookStreak[i]==2)threshold=2;
      prize[i]=votes[i,best]>=threshold?(Prize)best:Prize.None;
    }
  }

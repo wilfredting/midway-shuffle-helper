@@ -117,7 +117,7 @@ internal sealed class Dashboard : Form {
         g.TranslateTransform(25, 25); Logo(g, 44); g.Restore(state);
         TextAt(g, "Shuffle Memory", Paper, 80, 16, 340, 26, true);
         TextAt(g, "Dota 2  /  Midway of Madness", Soft, 81, 51, 320, 14);
-        TextAt(g, "1.0  BETA", Soft, 401, 33, 76, 12, true);
+        TextAt(g, "1.0 BETA 2", Soft, 401, 33, 76, 12, true);
         using (var b = new SolidBrush(Color.FromArgb(21, 32, 49))) g.FillRectangle(b, 24, 91, 446, 78);
         var accent = tracker.Paused || heading.Contains("unavailable") || heading.StartsWith("Unsupported")
                    ? Overlay.Colors[1] : Mint;

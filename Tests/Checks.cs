@@ -92,6 +92,63 @@ internal static class Checks {
         return bmp;
     }
 
+    // A book seen from the side can have no bright blue pixels at all.
+    // Keep the fixture in camera coordinates, independent of the reader.
+    static void TiltedBook(Size size) {
+        var session = new Session(size);
+        float scale = size.Height / 360f;
+        int right = (int)Math.Round(size.Width / 2.0 + 147 * scale);
+        int y = (int)Math.Round(97 * scale);
+        using (var frame = Fixture(size,false,1)) {
+            using (var g = Graphics.FromImage(frame)) {
+                g.TranslateTransform(size.Width/2,0);
+                g.ScaleTransform(scale,scale);
+                // Scattered blue highlights on a player, and a detached dark streak.
+                using (var glint = new SolidBrush(Color.FromArgb(50,123,200)))
+                    for (int j=-6;j<=6;j+=3)
+                        for (int k=-9;k<=9;k+=3) g.FillRectangle(glint,165+k,144+j,1,1);
+                using (var cover = new SolidBrush(Color.FromArgb(6,19,51)))
+                    g.FillRectangle(cover,181,201,9,2);
+            }
+            session.Read(frame,Start);
+            var before = session.Read(frame,Start.AddMilliseconds(50));
+            Assert(!before.Any(m=>m.Box.Contains(right,y)), "No book through an obstruction");
+            for (int i=2;i<40;i++) session.Read(frame, Start.AddMilliseconds(i*50));
+            var visible = Start.AddSeconds(2);
+            using (var g = Graphics.FromImage(frame)) {
+                g.TranslateTransform(right,y);
+                g.ScaleTransform(scale,scale);
+                g.RotateTransform(22);
+                using (var cover = new SolidBrush(Color.FromArgb(6,19,51)))
+                using (var pages = new SolidBrush(Color.FromArgb(91,105,123)))
+                using (var ribbon = new SolidBrush(Color.FromArgb(101,26,3)))
+                using (var edge = new SolidBrush(Color.FromArgb(131,111,21))) {
+                    g.FillRectangle(cover,-7,1,12,2);
+                    g.FillRectangle(pages,-7,-3,12,4);
+                    g.FillRectangle(ribbon,1,-3,3,3);
+                    g.FillRectangle(edge,5,-3,3,6);
+                }
+            }
+            Assert(!session.Read(frame,visible).Any(m=>m.Box.Contains(right,y)),
+                "Wait for confirmation after a player moves away");
+            var marks = session.Read(frame,visible.AddMilliseconds(50));
+            Assert(marks.Any(m=>m.Kind==Shuffle.Prize.Book && m.Box.Contains(right,y)),
+                "Missed the tilted book at row 2 column 6 " + size);
+            Assert(before.Count==20 && marks.Count==21 && marks.Count(m=>m.Kind==Shuffle.Prize.Book)==5,
+                "A blue effect or a shadow became a book " + size);
+            using (var hidden = Fixture(size,false,1))
+                for (int k=0;k<10;k++)
+                    Assert(session.Read(hidden,visible.AddMilliseconds(100+k*45)).Any(m=>
+                        m.Kind==Shuffle.Prize.Book && m.Box.Contains(right,y)),"Forgot book behind player");
+            using (var closed = Fixture(size,false,2)) {
+                for (int k=0;k<5;k++) marks=session.Read(closed,visible.AddMilliseconds(600+k*45));
+                Assert(session.Game.Count==24 && marks.Any(m=>m.Kind==Shuffle.Prize.Book &&
+                    m.Box.Contains((int)(size.Width/2+155*scale),(int)(84*scale))),"Book lost when lids closed");
+            }
+        }
+        Console.WriteLine("PASS   Tilted book and false highlights " + size);
+    }
+
     static void Resolution(Size size, bool boxed) {
         var session = new Session(size);
         using (var reveal = Fixture(size,boxed,1))
@@ -200,6 +257,8 @@ internal static class Checks {
         try {
             Motion();
             Assert(!BoardLayout.Supports(Size.Empty),"Reject empty client");
+            foreach (var size in new[]{new Size(1680,1050),new Size(1280,720),new Size(2560,1440)})
+                TiltedBook(size);
             foreach(var size in new[]{new Size(960,540),new Size(1024,576),new Size(1280,720),new Size(1366,768),
                 new Size(1920,1080),new Size(2560,1440),new Size(3840,2160),new Size(1280,960),
                 new Size(1920,1200),new Size(3440,1440)}) {

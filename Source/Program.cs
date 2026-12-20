@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Shuffle Memory")]
 [assembly: AssemblyDescription("Mystery Shuffle tracker for Dota 2 — Midway of Madness")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0-beta.1")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0-beta.2")]
+[assembly: AssemblyFileVersion("1.0.0.2")]
 
 namespace ShuffleMemory {
 internal static class Program {
