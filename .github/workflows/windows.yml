@@ -23,7 +23,7 @@ jobs:
       - name: Save the Windows package and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: Shuffle-Memory-win-x64
+          name: Midway-Shuffle-Helper-win-x64
           path: Release/*
           if-no-files-found: error
           retention-days: 14

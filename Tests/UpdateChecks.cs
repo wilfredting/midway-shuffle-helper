@@ -24,7 +24,7 @@ internal static class UpdateChecks {
         string digest;
         using (var sha = SHA256.Create())
             digest = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
-        string name = "Shuffle-Memory-" + version + "-win-x64.zip";
+        string name = "Midway-Shuffle-Helper-" + version + "-win-x64.zip";
         string url = "https://github.com/wilfredting/midway-shuffle-helper/releases/download/v" + version + "/" + name;
         return "{\"tag_name\":\"v" + version + "\",\"draft\":false,\"assets\":[{\"name\":\"" + name +
                "\",\"browser_download_url\":\"" + url + "\",\"state\":\"uploaded\",\"digest\":\"sha256:" + digest + "\"}]}";
@@ -49,6 +49,11 @@ internal static class UpdateChecks {
         string ten = Release("1.0.0-beta.10",empty);
         string nine = Release("1.0.0-beta.9",empty);
         string stable = Release("1.0.0",empty);
+        string legacy = ten.Replace("Midway-Shuffle-Helper-", "Shuffle-Memory-");
+        string both = legacy.Substring(0,legacy.Length-2) + "," + ten.Substring(ten.IndexOf('[')+1);
+        Assert(Pick("1.0.0-beta.5",both).FileName=="Midway-Shuffle-Helper-1.0.0-beta.10-win-x64.zip",
+            "Choose the renamed package even if the Beta 4 asset comes first");
+        Reject(() => Pick(Previous, legacy));
         Assert(Pick("1.0.0-beta.9",ten,nine).Number=="1.0.0-beta.10", "Sort betas numerically");
         Assert(Pick("1.0.0-beta.10",ten,nine)==null, "No reinstall or downgrade");
         Assert(Pick("1.0.0-beta.10",stable,ten).Number=="1.0.0", "Stable follows beta");
@@ -58,23 +63,23 @@ internal static class UpdateChecks {
         Reject(() => Pick(Previous,ten.Replace("sha256:","")));
         Reject(() => Pick(Previous,ten.Replace("-win-x64","-win-x86")));
         Reject(() => Pick(Previous,ten.Replace("uploaded","pending")));
-        Assert(Update.Temporary(Path.Combine(Path.GetTempPath(),"ShuffleMemory.exe")) &&
-            Update.Temporary(@"D:\Rar$EXa12.rartemp\ShuffleMemory.exe"), "Archive runs use Save ZIP");
+        Assert(Update.Temporary(Path.Combine(Path.GetTempPath(),"MidwayShuffleHelper.exe")) &&
+            Update.Temporary(@"D:\Rar$EXa12.rartemp\MidwayShuffleHelper.exe"), "Archive runs use Save ZIP");
 
         string current = typeof(UpdateChecks).Assembly.Location;
         string version = FileVersionInfo.GetVersionInfo(current).ProductVersion;
         string folder = Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
             "update-test-" + Guid.NewGuid().ToString("N"))).FullName;
-        string path = Path.Combine(folder,"ShuffleMemory.exe");
+        string path = Path.Combine(folder,"MidwayShuffleHelper.exe");
         string fixture = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Previous.exe");
         File.Copy(fixture,path);
         try {
-            var bytes = Package(current,"ShuffleMemory.exe");
+            var bytes = Package(current,"MidwayShuffleHelper.exe");
             var offer = Pick(Previous,Release(version,bytes));
             Reject(() => offer.Install(empty,path,Previous));
             Reject(() => offer.Install(bytes,path,"0.0.1-beta.1"));
-            foreach (var invalid in new[] { Package(current,"../ShuffleMemory.exe"),
-                     Package(current,"ShuffleMemory.exe","ShuffleMemory.exe"), Package(fixture,"ShuffleMemory.exe") }) {
+            foreach (var invalid in new[] { Package(current,"../MidwayShuffleHelper.exe"), Package(current,"ShuffleMemory.exe"),
+                     Package(current,"MidwayShuffleHelper.exe","MidwayShuffleHelper.exe"), Package(fixture,"MidwayShuffleHelper.exe") }) {
                 var bad = Pick(Previous,Release(version,invalid));
                 Reject(() => bad.Install(invalid,path,Previous));
             }

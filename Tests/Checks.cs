@@ -243,6 +243,7 @@ internal static class Checks {
             window.Icon=icon;
             window.Opacity=0; window.ShowInTaskbar=false;
             window.Show(); Application.DoEvents();
+            Assert(window.Text=="Midway Shuffle Helper" && Application.ProductName==window.Text, "Window and product name");
             Assert(window.Controls.OfType<Button>().Any(b => b.Text == "Check for updates" && b.Enabled) &&
                 !window.Controls.OfType<CheckBox>().Single().Checked, "Manual update control and offline preview");
             window.Toggle();

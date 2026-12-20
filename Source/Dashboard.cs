@@ -37,7 +37,7 @@ internal sealed class Dashboard : Form {
     protected override bool ShowWithoutActivation { get { return preview; } }
     internal Dashboard(bool preview = false) {
         this.preview = preview;
-        Text = "Shuffle Memory  ·  Midway of Madness";
+        Text = Program.Name;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(14, 21, 34);
         ForeColor = Paper;
@@ -215,7 +215,7 @@ internal sealed class Dashboard : Form {
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
         var state = g.Save();
         g.TranslateTransform(23, 22); ShuffleBox.Draw(g, 48); g.Restore(state);
-        TextAt(g, "Shuffle Memory", Paper, 80, 16, 340, 26, true);
+        TextAt(g, Program.Name, Paper, 80, 18, 302, 24, true);
         TextAt(g, "Dota 2  /  Midway of Madness", Soft, 81, 51, 320, 14);
         TextAt(g, version.Replace("-beta.", " BETA "), Soft, 383, 33, 102, 12, true);
         using (var b = new SolidBrush(Color.FromArgb(21, 32, 49))) g.FillRectangle(b, 24, 91, 446, 78);

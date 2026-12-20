@@ -70,7 +70,7 @@ internal sealed class Update {
         }
         if (newest == null) return null;
         string number = newest.tag_name.Substring(1);
-        string file = "Shuffle-Memory-" + number + "-win-x64.zip";
+        string file = "Midway-Shuffle-Helper-" + number + "-win-x64.zip";
         var asset = (newest.assets ?? new Asset[0]).SingleOrDefault(a => a != null && a.name == file);
         if (asset == null || asset.state != "uploaded" || asset.browser_download_url != Downloads + newest.tag_name + "/" + file ||
             !Regex.IsMatch(asset.digest ?? "", @"\Asha256:[a-f0-9]{64}\z"))
@@ -84,7 +84,7 @@ internal sealed class Update {
         using (var client = new HttpClient(handler)) {
             client.Timeout = TimeSpan.FromSeconds(20);
             client.MaxResponseContentBufferSize = MaxBytes;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("ShuffleMemory/1.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MidwayShuffleHelper/1.0");
             using (var response = await client.GetAsync(url, cancel).ConfigureAwait(false)) {
                 if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                 var target = response.Headers.Location;
@@ -125,14 +125,14 @@ internal sealed class Update {
     // beside the existing file so Windows can replace it and retain a backup.
     internal void Install(byte[] bytes, string path, string installed) {
         Verify(bytes);
-        if (Parse(installed) == null || Parse(Number) <= Parse(installed) || !Matches(path, installed))
+        if (Parse(installed) == null || Parse(Number) <= Parse(installed) || !Matches(path, installed, Program.Product))
             throw new InvalidDataException("Installed version has changed.");
         string stem = path + "." + Guid.NewGuid().ToString("N");
         string stage = stem + ".tmp";
         bool created = false;
         try {
             using (var archive = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read)) {
-                var entries = archive.Entries.Where(e => e.FullName == "ShuffleMemory.exe").ToList();
+                var entries = archive.Entries.Where(e => e.FullName == "MidwayShuffleHelper.exe").ToList();
                 if (entries.Count != 1 || entries[0].Length < 1 || entries[0].Length > MaxBytes)
                     throw new InvalidDataException("Unexpected Windows package.");
                 using (var input = entries[0].Open())
@@ -147,16 +147,16 @@ internal sealed class Update {
                     if (output.Length != entries[0].Length) throw new InvalidDataException("Truncated update.");
                 }
             }
-            if (!Matches(stage, Number)) throw new InvalidDataException("Unexpected product version.");
+            if (!Matches(stage, Number, Program.Name)) throw new InvalidDataException("Unexpected product version.");
             File.Replace(stage, path, stem + ".bak");
         } finally {
             if (created && File.Exists(stage)) File.Delete(stage);
         }
     }
 
-    static bool Matches(string path, string version) {
+    static bool Matches(string path, string version, string product) {
         var info = FileVersionInfo.GetVersionInfo(path);
-        return info.ProductName == "Shuffle Memory" && info.ProductVersion == version;
+        return info.ProductName == product && info.ProductVersion == version;
     }
 }
 }
