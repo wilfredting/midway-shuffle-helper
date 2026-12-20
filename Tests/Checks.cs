@@ -149,6 +149,49 @@ internal static class Checks {
         Console.WriteLine("PASS   Tilted book and false highlights " + size);
     }
 
+    static void SmallBags(Size size) {
+        var session = new Session(size);
+        float scale = size.Height / 360f;
+        using (var frame = Fixture(size,false,1)) {
+            using (var g = Graphics.FromImage(frame)) {
+                g.TranslateTransform(size.Width/2,0);
+                g.ScaleTransform(scale,scale);
+                // The smaller bags sit low on their pads. Include a blue glow
+                // or an unrelated gold glint behind them in the same cell.
+                for (int row=0; row<4; row++) {
+                    float x=2.5f*new[]{53,59,66,74}[row], y=new[]{60,97,144,202}[row];
+                    if (row==0) g.FillRectangle(Brushes.Gold,x-10,y-10,1,20);
+                    if (row==1) g.FillRectangle(Brushes.SteelBlue,x-7,y-5,13,5);
+                    if (row==2) g.FillRectangle(Brushes.Gold,x-8,y-6,8,3);
+                    if (row==3) g.FillRectangle(Brushes.SteelBlue,x-8,y-3,12,10);
+                    g.FillEllipse(Brushes.DarkSlateGray,x-3,y+3,6,6);
+                    g.FillEllipse(Brushes.Gold,x-2-row*.25f,y+2,4+row*.5f,4+row*.5f);
+                }
+            }
+            for (int k=0;k<12;k++) {
+                // Even a few frames where an effect covers the whole bag
+                // should not override several clear small-coin readings.
+                if (k==8) using (var g=Graphics.FromImage(frame)) {
+                    g.TranslateTransform(size.Width/2,0);
+                    g.ScaleTransform(scale,scale);
+                    g.FillRectangle(Brushes.DodgerBlue,180,197,11,13);
+                    g.FillRectangle(Brushes.Gold,127,55,11,13);
+                }
+                var marks=session.Read(frame,Start.AddMilliseconds(k*45));
+                if (k==0) continue;
+                var extra=marks.Where(m=>m.Box.Left>size.Width/2+110*scale).ToList();
+                Assert(extra.Count==0,"Small bags marked at "+size+" as "+
+                    string.Join(", ",extra.Select(m=>m.Kind.ToString())));
+                Assert(marks.Count==20,"Lost a prize next to a small bag");
+            }
+            using (var closed=Fixture(size,false,2))
+                for (int k=0;k<5;k++)
+                    Assert(session.Read(closed,Start.AddMilliseconds(550+k*45)).Count==20,
+                        "Small bag carried into the shuffle");
+        }
+        Console.WriteLine("PASS   Small bags remain unmarked " + size);
+    }
+
     static void Resolution(Size size, bool boxed) {
         var session = new Session(size);
         using (var reveal = Fixture(size,boxed,1))
@@ -195,7 +238,9 @@ internal static class Checks {
         var game=DotaWindow.Find(false);
         Console.WriteLine(game==null ? "Dota 2 is not running" :
             "Detected Dota 2 client " + game.Bounds.Size + ", foreground " + game.Current());
+        using (var icon = new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app.ico"),32,32))
         using (var window = new Dashboard(true)) {
+            window.Icon=icon;
             window.Opacity=0; window.ShowInTaskbar=false;
             window.Show(); Application.DoEvents();
             window.Toggle();
@@ -222,19 +267,20 @@ internal static class Checks {
         Console.WriteLine("PASS   Dashboard, pause, resume, negative origin, window flags, dismissal");
     }
 
-    // Package the same original tile mark used by the dashboard at
+    // Package the same box used by the dashboard at
     // several sizes for the Windows taskbar and File Explorer.
     static void WriteIcon() {
-        int[] sizes = {16,24,32,48,64,128,256};
+        int[] sizes = {16,20,24,32,40,48,64,128,256};
         var frames = new List<byte[]>();
         foreach (var n in sizes) {
             using (var bmp=new Bitmap(n,n))
             using (var image=new MemoryStream()) {
                 using (var g=Graphics.FromImage(bmp)) {
-                    g.Clear(Color.FromArgb(14,21,34));
-                    g.TranslateTransform(n*.085f,n*.085f);
-                    Dashboard.Logo(g,n*.83f);
+                    g.Clear(Color.Transparent);
+                    ShuffleBox.Draw(g,n);
                 }
+                Assert(bmp.GetPixel(0,0).A==0 && bmp.GetPixel(n-1,n-1).A==0 &&
+                    bmp.GetPixel(n/2,n/2).A==255, "Icon transparency at " + n);
                 bmp.Save(image,System.Drawing.Imaging.ImageFormat.Png);
                 frames.Add(image.ToArray());
             }
@@ -260,13 +306,14 @@ internal static class Checks {
             foreach (var size in new[]{new Size(1680,1050),new Size(1280,720),new Size(2560,1440)})
                 TiltedBook(size);
             foreach(var size in new[]{new Size(960,540),new Size(1024,576),new Size(1280,720),new Size(1366,768),
-                new Size(1920,1080),new Size(2560,1440),new Size(3840,2160),new Size(1280,960),
+                new Size(1680,1050),new Size(1920,1080),new Size(2560,1440),new Size(3840,2160),new Size(1280,960),
                 new Size(1920,1200),new Size(3440,1440)}) {
+                SmallBags(size);
                 Resolution(size,false);
                 if(Math.Abs(size.Width/((double)size.Height)-16d/9)>.05) Resolution(size,true);
             }
-            if (args.Contains("--windows")) {Program.Initialize(); Windows();}
             WriteIcon();
+            if (args.Contains("--windows")) {Program.Initialize(); Windows();}
             return 0;
         } catch (Exception ex) {Console.Error.WriteLine(ex);return 1;}
     }

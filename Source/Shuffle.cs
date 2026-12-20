@@ -13,7 +13,7 @@ internal sealed class Shuffle {
  readonly int[] lid=new int[(W+1)*(H+1)];
  readonly int[] color=new int[W*H];
  internal enum Prize { None, Bag, Book, Heart }
- internal struct Scores { public int Gold,Book,Heart; public bool BookDetails; }
+ internal struct Scores { public int Gold,Book,Heart; public bool BookDetails,SmallBag; }
  internal class Spot {public int X,Y;public double Fit;}
  static readonly int[] BagMinimum={17,21,26,31},BookMinimum={30,30,24,30};
  readonly int[,] votes=new int[24,4];
@@ -80,13 +80,14 @@ internal sealed class Shuffle {
    var result=new Scores[24];
    for(int i=0;i<24;i++){
      int row=i/6,cx=IndexX(i,PrizeSpacing),cy=PrizeY[row];
-     result[i].Book=BookReader.Score(color,W,cx,cy,out result[i].BookDetails);
+     result[i].Gold=CoinReader.Score(color,W,cx,cy,row,out result[i].SmallBag);
+     result[i].Book=BookReader.Score(color,W,cx,cy,result[i].SmallBag,out result[i].BookDetails);
+     // A partial cover can leave just the book's gold trim in view.
+     // Don't count that ambiguous frame as evidence for a small bag.
+     if(result[i].Book>0||result[i].Gold>=BagMinimum[row])result[i].SmallBag=false;
      for(int y=cy-10;y<=cy+8;y++)for(int x=cx-12;x<=cx+12;x++){
        int c=color[y*W+x],r=(c>>16)&255,g=(c>>8)&255,b=c&255;
        if(r>158&&g<90&&r>g*2&&b<160)result[i].Heart++;
-       // Ignore the border of a legacy gold marker in a saved screenshot.
-       if(r>206&&g>148&&b<151&&r-b>91&&
-          !(r>=245&&Math.Abs(g-206)<8&&Math.Abs(b-107)<8&&(Math.Abs(x-cx)>=9||Math.Abs(y-cy)>=9)))result[i].Gold++;
      }
    }
    return result;
@@ -107,6 +108,7 @@ internal sealed class Shuffle {
    reveals++;
    for(int i=0;i<24;i++){
      var s=scores[i];
+     if(s.SmallBag)votes[i,0]++;
      if(s.Gold>=BagMinimum[i/6])votes[i,1]++;
      bool book=s.Book>=BookMinimum[i/6]&&10*s.Book>7*s.Gold;
      if(book)votes[i,2]++;
@@ -119,6 +121,9 @@ internal sealed class Shuffle {
      // Avoid promoting a transient hero or a small bag glint to a prize.
      int threshold=Math.Max(2,Math.Max(Math.Min(3, (reveals+1)/2),(reveals+4)/5));
      if(best==(int)Prize.Book&&bookStreak[i]==2)threshold=2;
+     // A visible small coin is evidence against a stray glow. A blocked
+     // cell supplies no such evidence and cannot erase a confirmed book.
+     if(best!=(int)Prize.Heart)threshold=Math.Max(threshold,votes[i,0]+1);
      prize[i]=votes[i,best]>=threshold?(Prize)best:Prize.None;
    }
  }

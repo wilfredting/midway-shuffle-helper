@@ -95,29 +95,16 @@ internal sealed class Dashboard : Form {
             g.DrawString(text, font, brush, new RectangleF(x, y, width, size * 2), format);
     }
 
-    internal static void Logo(Graphics g, float side) {
-        var saved = g.Save();
-        g.ScaleTransform(side/48f, side/48f);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var pen = new Pen(Mint, 4) {LineJoin=LineJoin.Round})
-            g.DrawLines(pen, new[]{new Point(3,31), new Point(3,4), new Point(30,4)});
-        using (var b = new SolidBrush(Overlay.Colors[1])) g.FillRectangle(b, 12, 13, 33, 33);
-        using (var b = new SolidBrush(Color.FromArgb(14, 21, 34)))
-            g.FillPolygon(b, new[]{new Point(29,17),new Point(32,26),new Point(41,29),new Point(32,32),
-                new Point(29,42),new Point(25,32),new Point(16,29),new Point(25,26)});
-        g.Restore(saved);
-    }
-
     protected override void OnPaint(PaintEventArgs e) {
         base.OnPaint(e);
         var g = e.Graphics;
         g.ScaleTransform(ClientSize.Width/(float)W, ClientSize.Height/(float)H);
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
         var state = g.Save();
-        g.TranslateTransform(25, 25); Logo(g, 44); g.Restore(state);
+        g.TranslateTransform(23, 22); ShuffleBox.Draw(g, 48); g.Restore(state);
         TextAt(g, "Shuffle Memory", Paper, 80, 16, 340, 26, true);
         TextAt(g, "Dota 2  /  Midway of Madness", Soft, 81, 51, 320, 14);
-        TextAt(g, "1.0 BETA 2", Soft, 401, 33, 76, 12, true);
+        TextAt(g, "1.0 BETA 3", Soft, 401, 33, 76, 12, true);
         using (var b = new SolidBrush(Color.FromArgb(21, 32, 49))) g.FillRectangle(b, 24, 91, 446, 78);
         var accent = tracker.Paused || heading.Contains("unavailable") || heading.StartsWith("Unsupported")
                    ? Overlay.Colors[1] : Mint;
