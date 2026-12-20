@@ -1,0 +1,8 @@
+/build/
+/Release/
+*.user
+.vs/
+*.exe
+*.pdb
+*.zip
+*.log

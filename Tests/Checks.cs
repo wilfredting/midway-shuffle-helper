@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace ShuffleMemory {
+internal static class Checks {
+    static readonly DateTime Start = new DateTime(2026,1,1);
+    static void Assert(bool test, string message) {
+        if (!test) throw new Exception(message);
+    }
+
+    static List<Shuffle.Spot> Positions(double fraction) {
+        var spots = new List<Shuffle.Spot>();
+        for (int i=0; i<24; i++) {
+            if (fraction == .5 && i%2 == 1) continue;
+            int x = Shuffle.GridX(i), end = Shuffle.GridX(i^1);
+            spots.Add(new Shuffle.Spot {X = (int)Math.Round(x+(end-x)*fraction), Y = Shuffle.GridY(i), Fit = .8});
+        }
+        return spots;
+    }
+
+    static void Motion() {
+        var game = new Shuffle();
+        var layout = new BoardLayout(new Size(2560,1440));
+        var reveal = new Shuffle.Scores[24];
+        for (int i=0;i<24;i++) {
+            if (i==13) reveal[i].Heart=74;
+            else if (i%6==2) reveal[i].Book=56;
+            else reveal[i].Gold=i%6==5?9:55;
+        }
+        var empty = new List<Shuffle.Spot>();
+        var rest = Positions(0);
+        var time = Start;
+        Assert(game.Advance(layout,time,rest,null).Count==0, "Never infer identities from closed lids");
+        Assert(game.Advance(layout,time,empty,reveal).Count==0, "Reject one-frame glints");
+        time = time.AddMilliseconds(45);
+        var marks = game.Advance(layout,time,empty,reveal);
+        Assert(marks.Count==20 && marks.Count(m=>m.Kind==Shuffle.Prize.Book)==4 &&
+            marks.Count(m=>m.Kind==Shuffle.Prize.Bag)==15 && marks.Count(m=>m.Kind==Shuffle.Prize.Heart)==1,
+            "Mark only high-value cells");
+        foreach (double p in new[]{0,0,0,0,.15,.28,.42,.50,.61,.76,.87,1,1}) {
+            time=time.AddMilliseconds(45);
+            marks=game.Advance(layout,time,Positions(p),null);
+            Assert(marks.Count==20,"An overlap lost a prize");
+        }
+        Assert(game.Swaps==1 && marks.Single(m=>m.Kind==Shuffle.Prize.Heart).Box.Contains(
+            Shuffle.GridX(12)*4, Shuffle.GridY(12)*4), "Heart crosses to the paired lid");
+        var held=game.Advance(layout,time.AddSeconds(1),rest.Skip(4).ToList(),null);
+        Assert(held.Count==20 && held.All(m=>m.Estimate) && game.Swaps==1,"Mark missed views as uncertain");
+        Assert(game.Advance(layout,time.AddSeconds(1.1),empty,null).Count==0 && !game.Finished,"Hide on first blank");
+        Assert(game.Advance(layout,time.AddSeconds(1.15),rest,null).Count==20,"Recover after one blank frame");
+        for (int n=0;n<4;n++) {
+            var gone=game.Advance(layout,time.AddSeconds(1.2+n*.04),rest.Take(3).ToList(),null);
+            Assert(gone.Count==0,"Stray reflections after Escape must not keep markers up");
+        }
+        Assert(game.Finished,"Release the empty board");
+        Console.WriteLine("PASS   Reveal, overlap, swap, uncertain frames and Escape");
+    }
+
+    // Render independent screen-space fixtures. No game assets or OCR are required.
+    static Bitmap Fixture(Size size, bool boxed, int phase) {
+        var bmp = new Bitmap(size.Width, size.Height);
+        double scale = boxed ? Math.Min(size.Height/360d,size.Width/640d) : size.Height/360d;
+        int offset = boxed ? (int)Math.Round(size.Width/2-320*scale) : 0;
+        int top = (int)Math.Round(size.Height/2-180*scale);
+        using (var g=Graphics.FromImage(bmp)) {
+            g.Clear(Color.Black);
+            g.TranslateTransform(offset,top);
+            g.ScaleTransform((float)scale,(float)scale);
+            using (var brush=new SolidBrush(Color.FromArgb(59,26,15))) g.FillRectangle(brush,12,44,78,10);
+            g.FillRectangle(Brushes.White,22,47,54,2);
+            for (int i=0;i<3;i++) g.FillRectangle(Brushes.Gold,82,95+i*6,5,3);
+            g.ResetTransform();
+            g.TranslateTransform(size.Width/2,top);
+            g.ScaleTransform((float)scale,(float)scale);
+            var pitch = phase==1 ? new[]{53,59,66,74} : new[]{56,62,70,80};
+            var row = phase==1 ? new[]{60,97,144,202} : new[]{45,84,132,195};
+            if (phase>0) {
+                using (var lid=new SolidBrush(Color.FromArgb(165,126,65)))
+                for (int i=0;i<24;i++) {
+                    float x=(i%6-2.5f)*pitch[i/6], y=row[i/6];
+                    if (phase==2) g.FillRectangle(lid,x-10,y-8,20,16);
+                    else if (i%6!=5) g.FillRectangle(i==13 ? Brushes.Red : i%6==2 ? Brushes.DodgerBlue : Brushes.Gold,
+                        x-5,y-4,10,8);
+                }
+            }
+        }
+        return bmp;
+    }
+
+    static void Resolution(Size size, bool boxed) {
+        var session = new Session(size);
+        using (var reveal = Fixture(size,boxed,1))
+        using (var closed = Fixture(size,boxed,2))
+        using (var empty = Fixture(size,boxed,0)) {
+            var time=Start;
+            var cold=new Session(size);
+            for(int i=0;i<4;i++)
+                Assert(cold.Read(closed,time.AddMilliseconds(i*35)).Count==0,"Closed board gave false positives");
+            bool wake=false;
+            foreach (var l in session.Layouts) {
+                using (var snippet=reveal.Clone(l.Panel,reveal.PixelFormat))
+                    if (session.Wake(l,snippet)) {wake=true;break;}
+            }
+            Assert(wake,"Failed to wake from HUD region " + size);
+            int h=session.Layout.CaptureHeight;
+            using (var cropped=reveal.Clone(new Rectangle(0,0,size.Width,h),reveal.PixelFormat)) {
+                Assert(session.Read(cropped,time).Count==0,"Single exposure");
+                var marks=session.Read(cropped,time.AddMilliseconds(45));
+                Assert(marks.Count==20,"Read prize colors at " + size + " got " + marks.Count);
+            }
+            for (int n=0;n<5;n++) {
+                var marks=session.Read(closed,time.AddMilliseconds(100+n*45));
+                Assert(marks.Count==20,"Closing lids " + size);
+                if(n==4) {
+                    double s=boxed?Math.Min(size.Width/640d,size.Height/360d):size.Height/360d;
+                    int x=(int)Math.Round(size.Width*.5-105*s), y=(int)Math.Round(size.Height*.5-48*s);
+                    Assert(session.Game.Count==24 && marks.Single(m=>m.Kind==Shuffle.Prize.Heart).Box.Contains(x,y),
+                        "Cell mapping " + size);
+                }
+            }
+            for (int i=0;i<4;i++)
+                Assert(session.Read(empty,time.AddSeconds(1+i*.04)).Count==0,"Cleared board");
+            Assert(!session.Active,"Session survived Escape");
+            using (var black=new Bitmap(size.Width,size.Height))
+                Assert(session.Read(black,time).Count==0 && !session.Active,"Off-board detection");
+        }
+        Console.WriteLine("PASS   {0} x {1} {2}",size.Width,size.Height,boxed?"centered 16:9":"full height");
+    }
+
+    [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")] static extern IntPtr Style(IntPtr h,int index);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    static void Windows() {
+        var game=DotaWindow.Find(false);
+        Console.WriteLine(game==null ? "Dota 2 is not running" :
+            "Detected Dota 2 client " + game.Bounds.Size + ", foreground " + game.Current());
+        using (var window = new Dashboard(true)) {
+            window.Opacity=0; window.ShowInTaskbar=false;
+            window.Show(); Application.DoEvents();
+            window.Toggle();
+            Assert(window.Controls[0].Text=="Resume tracking","Pause");
+            window.Toggle();
+            Assert(window.Controls[0].Text=="Pause tracking","Resume");
+            using (var preview = new Bitmap(window.Width,window.Height)) {
+                window.DrawToBitmap(preview,new Rectangle(Point.Empty,window.Size));
+                preview.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"preview.png"));
+            }
+            window.Toggle();
+            using (var overlay=new Overlay()) {
+                var bounds=new Rectangle(-4096,-4096,900,600);
+                overlay.Draw(bounds,new List<Marker>{new Marker(new Rectangle(100,100,60,60),Shuffle.Prize.Book,false)});
+                Application.DoEvents();
+                Assert(overlay.Displayed && overlay.Bounds==bounds,"Position on a negative monitor origin");
+                Assert((Style(overlay.Handle,-20).ToInt64() & 0x08080028)==0x08080028 &&
+                    GetForegroundWindow()!=overlay.Handle,"Click-through, nonactivating overlay");
+                overlay.Dismiss();
+                Assert(!overlay.Displayed,"Hide overlay");
+            }
+            window.Close();
+        }
+        Console.WriteLine("PASS   Dashboard, pause, resume, negative origin, window flags, dismissal");
+    }
+
+    // Package the same original tile mark used by the dashboard at
+    // several sizes for the Windows taskbar and File Explorer.
+    static void WriteIcon() {
+        int[] sizes = {16,24,32,48,64,128,256};
+        var frames = new List<byte[]>();
+        foreach (var n in sizes) {
+            using (var bmp=new Bitmap(n,n))
+            using (var image=new MemoryStream()) {
+                using (var g=Graphics.FromImage(bmp)) {
+                    g.Clear(Color.FromArgb(14,21,34));
+                    g.TranslateTransform(n*.085f,n*.085f);
+                    Dashboard.Logo(g,n*.83f);
+                }
+                bmp.Save(image,System.Drawing.Imaging.ImageFormat.Png);
+                frames.Add(image.ToArray());
+            }
+        }
+        string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app.ico");
+        using(var w=new BinaryWriter(File.Create(path))) {
+            w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+            int offset=6+16*sizes.Length;
+            for(int i=0;i<sizes.Length;i++) {
+                w.Write((byte)sizes[i]); w.Write((byte)sizes[i]); w.Write((short)0);
+                w.Write((short)1); w.Write((short)32);
+                w.Write(frames[i].Length); w.Write(offset);
+                offset+=frames[i].Length;
+            }
+            foreach(var frame in frames) w.Write(frame);
+        }
+    }
+
+    [STAThread] static int Main(string[] args) {
+        try {
+            Motion();
+            Assert(!BoardLayout.Supports(Size.Empty),"Reject empty client");
+            foreach(var size in new[]{new Size(960,540),new Size(1024,576),new Size(1280,720),new Size(1366,768),
+                new Size(1920,1080),new Size(2560,1440),new Size(3840,2160),new Size(1280,960),
+                new Size(1920,1200),new Size(3440,1440)}) {
+                Resolution(size,false);
+                if(Math.Abs(size.Width/((double)size.Height)-16d/9)>.05) Resolution(size,true);
+            }
+            if (args.Contains("--windows")) {Program.Initialize(); Windows();}
+            WriteIcon();
+            return 0;
+        } catch (Exception ex) {Console.Error.WriteLine(ex);return 1;}
+    }
+}
+}

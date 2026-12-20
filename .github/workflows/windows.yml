@@ -1,0 +1,29 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        shell: powershell
+        run: .\build.ps1
+      - name: Save the Windows package and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shuffle-Memory-win-x64
+          path: Release/*
+          if-no-files-found: error
+          retention-days: 14
